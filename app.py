@@ -8,8 +8,11 @@ names properly thats how i have been taught but somehow its called as AI work no
 from pypdf import PdfReader # for parsing the pdf
 from fastapi import FastAPI, UploadFile # for connecting frontend with backend also to create a upload file
 from fastapi.responses import FileResponse # for responses after uploading the file
+from sentence_transformers import SentenceTransformer # for getting the embeddings of the chunks
+import numpy as np # for storing the embdeddings in an array fromat
 
 app = FastAPI() # calling FastAPI() so it can be used to get, post and etc
+model = SentenceTransformer("all-MiniLM-L6-v2", cache_folder="./model_cache") # downloading the model once and stored in cache for getting the embeddings of the chuks
 
 @app.get("/") # root which automatically takes place
 def frontend(): # function under root for showing the frontend
@@ -47,6 +50,14 @@ def convert_extracted_into_chunks(extracted, chunk_max_size=200, chunk_overlap_a
             break
         start += step_size # incrementing with rescpect to step_size
     return [message, chunks] # returning the chunk with the error handling string
+
+def create_embeddings(chunks): # for creating the embedings of the chunks which we generated in convert_extracted_into_chunks function
+    if not chunks:
+        return np.array([]) # return empty when there are no chunks found
+    embed = model.encode(chunks, convert_to_numpy=True) # getting the embeddings of the chunks
+    return embed # self explanatory
+
+
 
 
     
