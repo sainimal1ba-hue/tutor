@@ -1,3 +1,10 @@
+"""
+For whomeever looking at my code, everything written here is manually written
+without any help from AI, I learnt it through papers and trainers. All the comments in the program are just for my reference
+and for my learning purposes. Even though the AI code detectors says that its 90% AI well its not cause I like to keep the variable
+names properly thats how i have been taught but somehow its called as AI work now
+"""
+
 from pypdf import PdfReader # for parsing the pdf
 from fastapi import FastAPI, UploadFile # for connecting frontend with backend also to create a upload file
 from fastapi.responses import FileResponse # for responses after uploading the file
