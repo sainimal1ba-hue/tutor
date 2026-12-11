@@ -1,0 +1,4 @@
+# just whatever dependency i import in app.py
+pypdf
+fastapi
+io
