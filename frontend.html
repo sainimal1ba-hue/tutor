@@ -1,1 +1,141 @@
 <!-- Soon I will write the frontend by myself as well so that i can actually test the changes -->
+<!-- Im not going to work on the frontend too much and keep it very minimal cause I dont know much of CSS -->
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>AI study tutor RAG built by Sainimal G E</title>
+    </head>
+    <body>
+        <main>
+            <h1> AI based study companion - tutor </h1>
+            <!--First part for uploading PDF and storing the information in the vector database using 
+            /run endpoint-->
+            <h2>1. Upload a PDF</h2>
+            <input id="pdf_insert" type="file" accept=".pdf" />
+            <button id="upload_btn" type="button">Upload</button>
+            <p id="upload_status"> </p>
+
+            <hr>
+            <!--Second part for chatbox and actually getting the answer with /ask endpoint from the api key-->
+            <h2>2. Ask a Question</h2>
+            <input id="question" type="text" placeholder="Ask anything from the uploaded pdf" />
+            <button id="ask_btn" type="button">Send</button>
+            <p id="ask_status"></p>
+
+            <hr>
+            <!--Third part for displaying only the final answer returned by /ask-->
+            <h2>3. Answer</h2>
+            <p id="answer_box">Upload a PDF and ask a question to begin.</p>
+        </main>
+
+        <script>
+            // grabbing all the HTML elements by their id so JavaScript can read inputs and update text on screen
+            const pdf_insert = document.getElementById("pdf_insert"); // the file picker input
+            const upload_btn = document.getElementById("upload_btn"); // upload button
+            const upload_status = document.getElementById("upload_status"); // paragraph for upload status messages
+
+            const question_input = document.getElementById("question"); // text box where the user types their question
+            const ask_btn = document.getElementById("ask_btn"); // send button
+            const ask_status = document.getElementById("ask_status"); // paragraph for loading or error status while asking
+            const answer_box = document.getElementById("answer_box"); // paragraph where the final LLM answer will show up
+
+            // 1. Handling PDF upload and calling the /run endpoint
+            upload_btn.addEventListener("click", async () => { // async because fetch() waits for the backend to finish
+                const file = pdf_insert.files[0]; // files is a list even for single upload, so index 0 is the chosen PDF
+                if (!file) { // custom check in case the user clicks Upload without picking a file
+                    upload_status.textContent = "Please choose a PDF file first.";
+                    return;
+                }
+
+                // FormData packs the file so FastAPI's UploadFile can read it
+                // the key name "file" MUST match the parameter name in def run(file: UploadFile)
+                const form_data = new FormData();
+                form_data.append("file", file);
+
+                upload_btn.disabled = true; // disabling the button while processing so the user does not double click
+                upload_status.textContent = "Extracting text, chunking, and creating FAISS index...";
+
+                try {
+                    // sending POST request to /run; do not set Content-Type manually because the browser handles it for FormData
+                    const response = await fetch("/run", {
+                        method: "POST",
+                        body: form_data
+                    });
+
+                    if (!response.ok) { // catches server errors like 500 or 422
+                        throw new Error("Server error: " + response.status);
+                    }
+
+                    // unpacking the exact list returned by /run -> [message, final_chunks, list(final_embed.shape), no_of_pages]
+                    const [message, chunks, embed_shape, no_of_pages] = await response.json();
+
+                    if (message !== "You have successfully uploaded your PDF") { // catches custom errors returned by Python
+                        upload_status.textContent = message;
+                    } else {
+                        upload_status.textContent =
+                            message + " | Pages: " + no_of_pages +
+                            " | Chunks: " + chunks.length +
+                            " | Embeddings shape: [" + embed_shape.join(", ") + "]";
+                    }
+                } catch (err) {
+                    // runs if the server is offline or the request crashes
+                    upload_status.textContent = "Upload failed: " + err.message;
+                } finally {
+                    // finally always runs whether try succeeds or fails, so the button is always clickable again
+                    upload_btn.disabled = false;
+                }
+            });
+
+            // 2. Handling user questions and calling the /ask endpoint
+            async function send_question() {
+                const user_question = question_input.value.trim(); // .trim() removes accidental spaces at start or end
+                if (!user_question) { // do not call backend if the input box is empty
+                    ask_status.textContent = "Please type a question first.";
+                    return;
+                }
+
+                // FastAPI expects question1 as a URL query parameter -> /ask?question1=...
+                // k1 and maxdistance1 are skipped here so the backend uses its default values (3 and 1.2)
+                const params = new URLSearchParams({
+                    question1: user_question
+                });
+
+                ask_btn.disabled = true; // stop multiple clicks while waiting on Gemini
+                ask_status.textContent = "Searching PDF and generating answer...";
+                answer_box.textContent = ""; // clear previous answer while loading
+
+                try {
+                    const response = await fetch("/ask?" + params.toString(), {
+                        method: "POST"
+                    });
+
+                    if (!response.ok) {
+                        throw new Error("Server error: " + response.status);
+                    }
+
+                    // backend returns [message, answer, nearby_chunks1]; we only unpack message and answer
+                    const [message, answer] = await response.json();
+
+                    ask_status.textContent = ""; // clear loading text once done
+                    // show answer if Gemini returned one, otherwise show the backend message (like no PDF uploaded or no match)
+                    answer_box.textContent = answer || message;
+                } catch (err) {
+                    ask_status.textContent = "Request failed: " + err.message;
+                    answer_box.textContent = "";
+                } finally {
+                    ask_btn.disabled = false;
+                }
+            }
+
+            // trigger send_question when clicking the Send button
+            ask_btn.addEventListener("click", send_question);
+
+            // also trigger send_question if the user presses Enter inside the question input box
+            question_input.addEventListener("keydown", (event) => {
+                if (event.key === "Enter") {
+                    send_question();
+                }
+            });
+        </script>
+    </body>
+</html>
