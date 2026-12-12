@@ -11,12 +11,18 @@ from fastapi.responses import FileResponse # for responses after uploading the f
 from sentence_transformers import SentenceTransformer # for getting the embeddings of the chunks
 import numpy as np # for storing the embdeddings in an array fromat
 import faiss # for creating the index for searching later
+from google import genai # for creating and getting answer from google ai models
+from dotenv import load_dotenv # for loading the env file and directly using it for the google api key
+import requests # for handling requests for local models (later)
+
+load_dotenv() # loading env file so .Client() later automatically detects the api key and etc
 
 app = FastAPI() # calling FastAPI() so it can be used to get, post and etc
 model = SentenceTransformer("all-MiniLM-L6-v2", cache_folder="./model_cache") # downloading the model once and stored in cache for getting the embeddings of the chuks
 final_chunks = [] # for storing but tempeorary assigned, it will be replaced later with actual chunks
 final_embed = np.array([]) # for storing but tempeorary assigned, it will be replaced later with actual emdbediings
 final_index = None # for temp assignment, later will be replaced
+llm_client = genai.Client() # automatically detects using load_env from dotenv
 
 @app.get("/") # root which automatically takes place
 def frontend(): # function under root for showing the frontend
@@ -111,11 +117,21 @@ def build_prompt(question, nearby_chunks): # for building the prompt to give it 
               question]
     return " ".join(prompt) # returning the created prompt
 
+# for gemini model
+def generate_answer_thru_gemini_api_key(prompt):
+    response = llm_client.models.generate_content(model="gemini-3.8-flash", contents=prompt) # storing the response of the prompt that we ade in the variable
+    return response.text # returning the response
+
 # for asking and getting the nearby chunks
 @app.post("/ask")
 def ask(question1, k1 = 3, maxdistance1 = 1.2):
-    message, nearby_chunks = search(question=question1, k=int(k1), maxdistance=float(maxdistance1))
-    return [message, nearby_chunks]
+    message, nearby_chunks1 = search(question=question1, k=int(k1), maxdistance=float(maxdistance1))
+    answer = "" # intializing it for later use 
+    if message == "No relevant information found" or not nearby_chunks1: # then no nearby chunks found and its empty
+        return [message, "", []] #message, answer, nearby_chunks
+    prompt = build_prompt(question=question1, nearby_chunks=nearby_chunks1) # calling to create prompt
+    answer = generate_answer_thru_gemini_api_key(prompt=prompt)
+    return [message, answer, nearby_chunks1] # custom error message, answer, nearby_chunks
     
 
 # actual backend with the helper functions
