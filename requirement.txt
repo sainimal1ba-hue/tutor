@@ -1,4 +1,9 @@
-# just whatever dependency i import in app.py
-pypdf
-fastapi
-io
+pypdf # for extracting contents from pdf, importing pypdf
+fastapi # for post, get and stuff for fileupload, fileresponse and etc importing fastapi
+numpy # default package for array operations - numpy
+faiss-cpu # faiss-cpu is for importing faiss in app.py
+python-dotenv # python-dotenv is for dotenv import in app.py
+google-genai # for importing google gen ai so that we can use api calls for answers
+sentence-transformers # for models for embedding
+python-multipart # for fileupload so that it wont crash
+uvicorn # for server runing without any issues
