@@ -1,0 +1,19 @@
+# web server + framework
+# python-multipart is required by fastapi for the file upload to work
+fastapi
+uvicorn
+python-multipart
+
+# pdf text extraction
+pypdf
+
+# embeddings + vector search
+sentence-transformers
+faiss-cpu
+numpy
+
+# the llm that writes the final answer
+google-genai
+
+# loads .env so the api key never has to be hardcoded
+python-dotenv
