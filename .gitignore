@@ -1,0 +1,17 @@
+# secrets - never commit the real key
+.env
+
+# the embedding model downloads here on first run (~90 MB)
+model_cache/
+
+# python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# pdfs dropped in while testing
+*.pdf
+
+# os junk
+.DS_Store
